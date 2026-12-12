@@ -6,7 +6,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: {
-    command: "npm run start -- -H 127.0.0.1 -p 3197",
+    command: "pnpm run start -H 127.0.0.1 -p 3197",
     url: "http://127.0.0.1:3197",
     reuseExistingServer: false,
   },
