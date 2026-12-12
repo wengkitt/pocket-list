@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 400">
+<title>Penang Bridge at sunset</title>
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#448e98"/><stop offset=".47" stop-color="#f5b571"/><stop offset=".8" stop-color="#ec7050"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#65aaa5"/><stop offset="1" stop-color="#144c5d"/></linearGradient>
+ <g id="tower" fill="#173947" stroke="#173947">
+  <path d="M-10 316L-5 67H5L10 316Z"/><path d="M-15 321v-13h30v13z"/>
+  <g stroke-width="2"><path d="M0 79L-160 255M0 99L-130 255M0 119L-100 255M0 139L-70 255M0 159L-40 255M0 79L160 255M0 99L130 255M0 119L100 255M0 139L70 255M0 159L40 255"/></g>
+ </g>
+ <pattern id="piers" width="75" height="100" patternUnits="userSpaceOnUse" y="255"><path fill="#183e4b" d="M0 0h21l-7 13v43H7V13Z"/></pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0h1440v400H0z"/>
+<circle cx="1050" cy="181" r="73" fill="#fff1af"/>
+<path fill="#bc7561" d="M0 145L260 200 455 166 590 199 705 184 855 225 935 209 1070 248 1230 187 1325 209 1440 165V300H0Z"/>
+<path fill="#436571" d="M0 103L295 179 440 163 695 232 752 219 895 256 1030 246 1140 261 1310 217 1440 233V300H0Z"/>
+<path fill="url(#sea)" d="M0 287h1440v113H0z"/>
+<path stroke="#ffd693" stroke-width="4" opacity=".85" d="M975 292h157m-136 10h101m-119 8h127m-88 9h81m-95 14h66m-28 12h50m-81 15h43m-27 12h50"/>
+<path fill="url(#piers)" d="M0 255h1440v56H0z"/>
+<use href="#tower" x="890"/><use href="#tower" x="1210"/>
+<path fill="#143745" d="M0 251h1440v11H0z"/>
+<path stroke="#ffe5af" stroke-width="3" d="M0 251h1440"/>
+<path stroke="#25465a" stroke-width="3" fill="none" d="M721 112q12-3 20 6 6-11 18-13m-66 28q9-3 15 3 4-8 12-9m575-31q12-4 21 4 5-10 16-10"/>
+</svg>

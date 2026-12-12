@@ -6,7 +6,8 @@ import { inArray } from "drizzle-orm";
 import { drafts } from "./notes";
 import { config } from "dotenv";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { analyse, search, reviewed } from "./pipeline";
+import { spawnSync } from "node:child_process";
+import { reviewed } from "./pipeline";
 import { connect } from "../db/client";
 import { opinions } from "../db/schema";
 config({ path: ".env.local", quiet: true });
@@ -22,7 +23,7 @@ function previousIds(): string[] {
 
 async function run() {
   const dates = researchWindow();
-  const [mode, file] = process.argv.slice(2);
+  const [mode, file, sort = "top"] = process.argv.slice(2);
   if (mode === "window") {
     console.log(JSON.stringify(dates));
     return;
@@ -110,57 +111,46 @@ async function run() {
     );
     return;
   }
-  if (mode === "demo") {
-    const sample = [
-      "I enjoyed every bite of the pineapple bun at Kam Wah Cafe. It was fantastic!",
-      "甘牌燒鵝好吃但不值得排隊",
-      "點點心好食 #ad",
-      "Bakehouse was awful. I hated my visit.",
-      "九記牛腩值得去嗎？",
-    ];
-    const entries = analyse(
-      sample.map((text, i) => ({
-        text,
-        id: String(i),
-        timestamp: "2026-01-01",
-        permalink: "https://www.threads.com/@fixture/post/" + i,
-      })),
+  if (mode === "collect" || mode === "replies") {
+    if (!file)
+      throw Error(
+        "Choose a search term for collect or a numeric post ID for replies",
+      );
+    const result = spawnSync(
+      "work/scraper-env/bin/python",
+      ["-I", "research/scraper.py", mode, dates.first, dates.last, file, sort],
+      {
+        stdio: "inherit",
+        timeout: 120000,
+        env: {
+          NODE_ENV: process.env.NODE_ENV,
+          PATH: process.env.PATH,
+          LANG: "en_US.UTF-8",
+        },
+      },
     );
-    console.log("Synthetic demo only. No database writes.");
-    console.table(
-      entries.map(({ restaurantId, suggestion, score, flagged }) => ({
-        restaurantId,
-        suggestion,
-        score,
-        flagged,
-      })),
-    );
+    if (result.error || result.status !== 0)
+      throw Error(
+        "Threads scraper failed. Check setup and access before continuing.",
+      );
     return;
   }
-  if (mode !== "collect" && mode !== "import")
+  if (mode !== "import")
     throw Error(
-      "Choose window, catalogue, register, demo, collect, import or publish",
+      "Choose window, catalogue, register, collect, replies, import or publish",
     );
-  if (mode === "import" && !/^work\/[a-zA-Z0-9_-]+\.json$/.test(file || ""))
+  if (!/^work\/[a-zA-Z0-9_-]+\.json$/.test(file || ""))
     throw Error("Choose a notes file in work/");
-
-  const candidates =
-    mode === "import"
-      ? drafts(
-          JSON.parse(readFileSync(file, "utf8")),
-          previousIds(),
-          await catalogue(),
-        )
-      : analyse(await search(process.env.THREADS_ACCESS_TOKEN || ""));
+  const candidates = drafts(
+    JSON.parse(readFileSync(file, "utf8")),
+    previousIds(),
+    await catalogue(),
+  );
   const entries = candidates.filter((row) =>
     inResearchWindow(row.posted, dates),
   );
   if (!entries.length) {
-    console.log(
-      mode === "import"
-        ? "No new findings within the previous calendar month."
-        : "No matching opinions. Check public search approval.",
-    );
+    console.log("No new findings within the previous calendar month.");
     return;
   }
   const path = "work/threads-" + Date.now() + ".json";
@@ -174,7 +164,7 @@ async function run() {
 run().catch((e) => {
   console.error(
     e instanceof Error &&
-      /^(Set |Only live|Choose |Invalid or|No approved|Local sentiment|Threads search stopped|Unexpected search response)/.test(
+      /^(Set |Only live|Choose |Invalid or|No approved|Threads scraper)/.test(
         e.message,
       )
       ? e.message

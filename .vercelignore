@@ -4,7 +4,6 @@ tests/
 research/
 drizzle/
 drizzle.config.ts
-db/seed.ts
 db/cleanup.ts
 public/[0-9].webp
 playwright.config.ts

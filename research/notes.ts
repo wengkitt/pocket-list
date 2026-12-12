@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { places } from "../db/places";
-import { validLink } from "./pipeline";
+import { validLink, validDiscussion } from "./pipeline";
 
 function link(raw: unknown) {
   if (typeof raw !== "string" || !validLink(raw.split(/[?#]/)[0]))
@@ -16,7 +15,7 @@ function link(raw: unknown) {
 export function drafts(
   notes: unknown,
   previousIds: Iterable<string> = [],
-  catalogue: { id: string }[] = places,
+  catalogue: { id: string }[] = [],
 ) {
   if (!Array.isArray(notes) || !notes.length)
     throw Error("Invalid notes array");
@@ -31,6 +30,7 @@ export function drafts(
       !/^\d{4}-\d{2}-\d{2}$/.test(posted) ||
       !Number.isFinite(Date.parse(posted)) ||
       new Date(posted).toISOString().slice(0, 10) !== posted ||
+      !validDiscussion(url, discussion, note.discussionPosted, posted) ||
       typeof summary !== "string" ||
       !summary.trim() ||
       summary.length > 220 ||
@@ -50,6 +50,7 @@ export function drafts(
         restaurantId,
         url,
         discussion,
+        discussionPosted: discussion === url ? posted : note.discussionPosted,
         posted,
         summary: summary.trim(),
         suggestion,

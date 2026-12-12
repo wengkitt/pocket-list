@@ -32,9 +32,10 @@ export function additions(input: unknown, existing: Venue[]) {
       !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) ||
       typeof id !== "string" ||
       !Array.isArray(aliases) ||
+      typeof zh !== "string" ||
+      zh.length > 400 ||
       ![
         name,
-        zh,
         area,
         street,
         category,
@@ -46,11 +47,11 @@ export function additions(input: unknown, existing: Venue[]) {
         ...aliases,
       ].every((s) => typeof s === "string" && s.trim() && s.length <= 400) ||
       !Number.isFinite(lat) ||
-      lat < 22.14 ||
-      lat > 22.57 ||
+      lat < 5.1 ||
+      lat > 5.6 ||
       !Number.isFinite(lng) ||
-      lng < 113.82 ||
-      lng > 114.46 ||
+      lng < 100.16 ||
+      lng > 100.57 ||
       !/^https:\/\//.test(source) ||
       !URL.canParse(source) ||
       v.verified !== true

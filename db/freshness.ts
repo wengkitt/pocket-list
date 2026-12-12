@@ -1,4 +1,4 @@
-// The guide counts the posting day as day one. Hong Kong uses UTC+8 year-round.
+// The guide counts the posting day as day one. Penang uses UTC+8 year-round.
 export const reviewDays = 90;
 const day = 86400000;
 export function reviewWindow(now = Date.now()) {
@@ -29,7 +29,7 @@ export function isExpired(posted: string, window = reviewWindow()) {
   return posted < window.first && validDate(posted);
 }
 
-// Research the previous complete month in Hong Kong, including leap days.
+// Research the previous complete month in Penang, including leap days.
 export function researchWindow(now = Date.now()) {
   const start = reviewWindow(now).today.slice(0, 7) + "-01";
   const last = new Date(Date.parse(start) - day).toISOString().slice(0, 10);

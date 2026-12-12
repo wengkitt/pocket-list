@@ -30,7 +30,7 @@ export function evidence(rows: Review[], dates = reviewWindow()) {
   const positive = votes.filter((v) => v === 1).length;
   const negative = votes.filter((v) => v === -1).length;
   // Two neutral prior observations temper small samples.
-  const score = (positive - negative) / (count + 2);
+  const score = qualified ? (positive - negative) / (count + 2) : null;
   return {
     count,
     discussions: threads.size,
@@ -38,13 +38,13 @@ export function evidence(rows: Review[], dates = reviewWindow()) {
     negative,
     qualified,
     score,
-    label: !qualified
-      ? "Pending"
-      : count < 6
-        ? "Emerging"
-        : count < 15
-          ? "Established"
-          : "Frequently discussed",
+    label: !count
+      ? "No recent evidence"
+      : !qualified
+        ? "Newly discovered"
+        : count < 6
+          ? "Emerging"
+          : "Established",
   };
 }
 
@@ -55,7 +55,7 @@ export function rankedGuide<T extends Place>(
   dates = reviewWindow(),
 ) {
   const recent = reviews.filter((r) => isRecent(r.posted, dates));
-  const ranked = places
+  const listed = places
     .map((p) => ({
       ...p,
       stats: evidence(
@@ -63,17 +63,22 @@ export function rankedGuide<T extends Place>(
         dates,
       ),
     }))
-    .filter((p) => p.stats.qualified)
-    .sort(
-      (a, b) =>
-        Number(b.stats.qualified) - Number(a.stats.qualified) ||
-        (a.stats.qualified
-          ? b.stats.score - a.stats.score || b.stats.count - a.stats.count
-          : 0),
-    );
-  const visible = new Set(ranked.map((p) => p.id));
+    .filter((p) => p.stats.count > 0)
+    .sort((a, b) => {
+      if (a.stats.score === null || b.stats.score === null)
+        return (
+          Number(b.stats.qualified) - Number(a.stats.qualified) ||
+          a.name.localeCompare(b.name)
+        );
+      return (
+        b.stats.score - a.stats.score ||
+        b.stats.count - a.stats.count ||
+        a.name.localeCompare(b.name)
+      );
+    });
+  const visible = new Set(listed.map((p) => p.id));
   return {
-    places: ranked,
+    places: listed,
     feedback: recent.filter((r) => visible.has(r.restaurantId)),
   };
 }

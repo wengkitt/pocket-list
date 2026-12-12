@@ -18,9 +18,18 @@ export default async function Home() {
         .where(between(opinions.posted, dates.first, dates.today))
         .orderBy(desc(opinions.posted)),
     ]);
-    return <Guide {...rankedGuide(rows, feedback, dates)} />;
+    return (
+      <Guide initialDates={dates} {...rankedGuide(rows, feedback, dates)} />
+    );
   } catch {
-    console.error("Unable to load the live Hong Kong guide.");
-    return <Guide places={[]} unavailable />;
+    console.error("Unable to load the live Penang guide.");
+    return (
+      <Guide
+        initialDates={reviewWindow()}
+        places={[]}
+        feedback={[]}
+        unavailable
+      />
+    );
   }
 }

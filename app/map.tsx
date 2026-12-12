@@ -5,7 +5,7 @@ export default function FoodMap({
   items,
   open,
 }: {
-  items: Place[];
+  items: (Place & { stats: { qualified: boolean; label: string } })[];
   open: (id: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -33,11 +33,16 @@ export default function FoodMap({
       m.fitBounds(points, { padding: [36, 36], maxZoom: 16 });
       items.forEach((p, i) => {
         const label = document.createElement("span");
-        label.textContent = p.name;
+        const title =
+          p.name +
+          " · " +
+          p.stats.label +
+          (p.stats.qualified ? "" : " · Limited evidence");
+        label.textContent = title;
         L.marker(points[i], {
-          title: p.name,
+          title,
           icon: L.divIcon({
-            className: "pin",
+            className: p.stats.qualified ? "pin" : "pin limited",
             html: String(i + 1),
             iconSize: [32, 32],
           }),
@@ -59,6 +64,8 @@ export default function FoodMap({
     <>
       <div ref={box} className="mapbox" />
       <p className="muted my-3">
+        {items.some((p) => !p.stats.qualified) &&
+          "Blue pins mark newly discovered spots with limited evidence. "}
         Pins are approximate. Open a place for directions.
       </p>
     </>

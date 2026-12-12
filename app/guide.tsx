@@ -22,74 +22,65 @@ import type { Place } from "../db/places";
 import FoodMap from "./map";
 const standardCategories = [
   "All spots",
-  "Dim sum",
+  "Hawker food",
   "Noodles",
-  "Roast meats",
-  "Cha chaan teng",
-  "Street food",
-  "Bakeries",
+  "Rice dishes",
+  "Cafés",
+  "Nyonya",
+  "Desserts",
 ];
-const symbols = ["", "🥟", "🍜", "🍗", "☕", "🍢", "🥐"];
+const symbols = ["", "🥟", "🍜", "🍛", "☕", "🍢", "🍧"];
 const tabs = ["Discover", "Worth the hype?", "Map", "Saved"];
-const key = "unhyped-hk";
+const key = "unhyped-penang";
 const normalize = (s: string) => s.toLowerCase().replace(/[’'\s-]/g, "");
 function maps(p: Place) {
   return (
     "https://www.google.com/maps/search/?api=1&query=" +
-    encodeURIComponent([p.name, p.street, p.area, "Hong Kong"].join(", "))
+    encodeURIComponent(
+      [p.name, p.street, p.area, "Penang, Malaysia"].join(", "),
+    )
   );
 }
 function publisher(url: string) {
-  return url.includes("michelin")
-    ? "Michelin Guide"
-    : url.includes("discoverhongkong")
-      ? "Hong Kong Tourism Board"
-      : url.includes("openrice")
-        ? "OpenRice"
-        : "Venue source";
+  return url.includes("michelin") ? "Michelin Guide" : "Venue source";
 }
-import { reviewDays, reviewWindow, isRecent } from "../db/freshness";
-import { evidence } from "../db/evidence";
+import { reviewDays, reviewWindow } from "../db/freshness";
+import { rankedGuide } from "../db/evidence";
 import type { opinions } from "../db/schema";
 type Feedback = typeof opinions.$inferSelect;
+type Listing = ReturnType<typeof rankedGuide>["places"][number];
+function tier(place: Listing) {
+  return (
+    <span
+      className={
+        place.stats.qualified
+          ? "tier " + place.stats.label.toLowerCase()
+          : "tier limited"
+      }
+    >
+      {place.stats.label}
+      {!place.stats.qualified && " · Limited evidence"}
+    </span>
+  );
+}
 function Discussions({
   place,
   feedback,
 }: {
-  place: Place;
+  place: Listing;
   feedback: Feedback[];
 }) {
-  const [dates, setDates] = useState(() => reviewWindow());
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    function refresh() {
-      clearTimeout(timer);
-      const current = reviewWindow();
-      setDates(current);
-      timer = setTimeout(refresh, current.untilMidnight + 50);
-    }
-    refresh();
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("pageshow", refresh);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("pageshow", refresh);
-    };
-  }, []);
-  const entries = feedback.filter(
-    (o) => o.restaurantId === place.id && isRecent(o.posted, dates),
-  );
-  const stats = evidence(entries, dates);
+  const entries = feedback.filter((o) => o.restaurantId === place.id);
+  const { stats } = place;
   return (
     <section className="discussions">
       <h4>From Threads · Last {reviewDays} days</h4>
-      {stats.qualified && (
-        <p>
-          {stats.count} accounts across {stats.discussions} discussions ·{" "}
-          {stats.positive} positive, {stats.negative} negative
-        </p>
-      )}
+      <p>
+        {stats.count} {stats.count === 1 ? "account" : "accounts"} across{" "}
+        {stats.discussions}{" "}
+        {stats.discussions === 1 ? "discussion" : "discussions"} ·{" "}
+        {stats.positive} positive, {stats.negative} negative
+      </p>
       {entries.length ? (
         entries.map((o) => (
           <div key={o.id}>
@@ -109,7 +100,7 @@ function Discussions({
         className="source"
         href={
           "https://www.threads.com/search?q=" +
-          encodeURIComponent(place.name + " " + place.area + " Hong Kong")
+          encodeURIComponent(place.name + " " + place.area + " Penang")
         }
         target="_blank"
         rel="noreferrer"
@@ -120,17 +111,41 @@ function Discussions({
   );
 }
 export default function Guide({
-  places,
-  feedback = [],
+  places: initialPlaces,
+  feedback: initialFeedback,
+  initialDates,
   unavailable = false,
 }: {
-  places: (Place & {
-    aliases?: string[] | null;
-    stats?: ReturnType<typeof evidence>;
-  })[];
-  feedback?: Feedback[];
+  places: Listing[];
+  feedback: Feedback[];
+  initialDates: ReturnType<typeof reviewWindow>;
   unavailable?: boolean;
 }) {
+  const [dates, setDates] = useState(initialDates);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function refresh() {
+      clearTimeout(timer);
+      const current = reviewWindow();
+      setDates((old) => (old.today === current.today ? old : current));
+      timer = setTimeout(refresh, current.untilMidnight + 50);
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, []);
+  const { places, feedback } = useMemo(
+    () =>
+      dates.today === initialDates.today
+        ? { places: initialPlaces, feedback: initialFeedback }
+        : rankedGuide(initialPlaces, initialFeedback, dates),
+    [initialPlaces, initialFeedback, dates, initialDates],
+  );
   const categories = useMemo(
     () => [
       ...new Set([...standardCategories, ...places.map((p) => p.category)]),
@@ -203,6 +218,7 @@ export default function Guide({
   const items = useMemo(() => {
     const matches = places.filter(
       (x) =>
+        (tab !== 1 || x.stats.qualified) &&
         (tab !== 3 || saved.includes(x.id)) &&
         (!category || categories[category] === x.category) &&
         (!area || area === x.area) &&
@@ -220,7 +236,7 @@ export default function Guide({
                 x.category,
                 x.local,
                 x.dish,
-                "Hong Kong 香港",
+                "Penang Pulau Pinang Malaysia 槟城 檳城",
               ].join(" "),
             ).includes(normalize(w)),
           ),
@@ -229,12 +245,16 @@ export default function Guide({
       ? matches.sort((a, b) => a.name.localeCompare(b.name))
       : matches;
   }, [places, tab, saved, category, area, query, sort, categories]);
+  const showExplore =
+    (tab === 3 && !saved.length) ||
+    (tab === 1 && !places.some((x) => x.stats.qualified));
   function download() {
     const file = items
       .map((x) =>
         [
           x.name + " " + x.zh,
           x.street + ", " + x.area,
+          x.stats.label + (x.stats.qualified ? "" : " · Limited evidence"),
           x.dish + " " + x.local,
           maps(x),
         ].join("\n"),
@@ -244,7 +264,7 @@ export default function Guide({
     a.href = URL.createObjectURL(
       new Blob([file], { type: "text/plain;charset=utf-8" }),
     );
-    a.download = "Hong-Kong-food-list.txt";
+    a.download = "Penang-food-list.txt";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 500);
   }
@@ -302,7 +322,7 @@ export default function Guide({
             </>
           ) : (
             <span className="city-label">
-              <MapPin /> Hong Kong
+              <MapPin /> Penang
             </span>
           )}
         </div>
@@ -310,16 +330,16 @@ export default function Guide({
       <main className="wrap">
         <section className={"hero h" + tab}>
           <h1>
-            {["Hong Kong", "Worth the hype?", "Food map", "Saved spots"][tab]}
-            {!tab && <span lang="zh-Hant">香港</span>}
+            {["Penang", "Worth the hype?", "Food map", "Saved spots"][tab]}
+            {!tab && <span lang="zh-Hans">槟城</span>}
           </h1>
           <p>
             {
               [
-                "Discover what to eat and where to try it.",
-                "Look up a spot for the highlights and trade-offs.",
+                "From George Town to Butterworth, find your next meal.",
+                "Ranked spots have at least 3 accounts across 2 or more Threads discussions.",
                 "Find a bite in your neighbourhood.",
-                "Your Hong Kong food list, saved in this browser.",
+                "Your Penang food list, saved in this browser.",
               ][tab]
             }
           </p>
@@ -357,7 +377,7 @@ export default function Guide({
             <p>
               {unavailable
                 ? "We couldn’t load the latest restaurants. Please try again shortly."
-                : "A restaurant appears here once at least three accounts discuss it across two or more Threads conversations in the past 90 days."}
+                : "Places appear here once they have a reviewed Threads opinion from the past 90 days."}
             </p>
             <button className="control" onClick={() => location.reload()}>
               {unavailable ? "Try again" : "Check for updates"}
@@ -389,7 +409,7 @@ export default function Guide({
                     : tab === 3
                       ? "Saved spots"
                       : tab === 1
-                        ? "Restaurant checks"
+                        ? "Ranked spots"
                         : category
                           ? categories[category]
                           : "Explore spots"}{" "}
@@ -437,19 +457,17 @@ export default function Guide({
               {!items.length ? (
                 <div className="empty">
                   <h3>
-                    {tab === 3 && !saved.length
-                      ? "Tap a heart to save your first spot."
+                    {showExplore
+                      ? tab === 1
+                        ? "No spots qualify for ranking yet."
+                        : "Tap a heart to save your first spot."
                       : "No spots match those filters."}
                   </h3>
                   <button
                     className="cta"
-                    onClick={() =>
-                      tab === 3 && !saved.length ? go(0) : reset()
-                    }
+                    onClick={() => (showExplore ? go(0) : reset())}
                   >
-                    {tab === 3 && !saved.length
-                      ? "Explore Hong Kong"
-                      : "Clear filters"}
+                    {showExplore ? "Explore Penang" : "Clear filters"}
                   </button>
                 </div>
               ) : (
@@ -460,16 +478,24 @@ export default function Guide({
                       <article key={x.id}>
                         <button className="card" onClick={() => open(x.id)}>
                           <div className="photo">
-                            <div className="dish-cover" lang="zh-Hant">
+                            <div
+                              className="dish-cover"
+                              lang={
+                                /\p{Script=Han}/u.test(x.local) ? "zh" : "ms"
+                              }
+                            >
                               {x.local}
                             </div>
                             <span>
                               {tab === 2 ? i + 1 + " · " : ""}
                               {x.category}
-                              {x.stats && " · " + x.stats.count + " accounts"}
+                              {" · "}
+                              {x.stats.count}{" "}
+                              {x.stats.count === 1 ? "account" : "accounts"}
                             </span>
                           </div>
                           <div className="info">
+                            {tier(x)}
                             <h3>
                               {x.name}
                               <ArrowUpRight />
@@ -507,10 +533,7 @@ export default function Guide({
             </section>
           </>
         )}
-        <footer>
-          Hong Kong food guide · Recommendations from Threads · AI-generated
-          harbour illustration
-        </footer>
+        <footer>Penang, Malaysia · Recommendations from Threads</footer>
       </main>
       <dialog
         ref={dialog}
@@ -524,7 +547,10 @@ export default function Guide({
             <button className="heart" aria-label="Close" onClick={close}>
               <X />
             </button>
-            <div className="dish-cover" lang="zh-Hant">
+            <div
+              className="dish-cover"
+              lang={/\p{Script=Han}/u.test(p.local) ? "zh" : "ms"}
+            >
               {p.local}
             </div>
             <div className="copy">
@@ -534,12 +560,19 @@ export default function Guide({
               <h2>
                 {p.name} <span>{p.zh}</span>
               </h2>
+              {tier(p)}
+              {!p.stats.qualified && (
+                <p>
+                  This spot needs at least 3 accounts across 2 discussions in
+                  the last 90 days to enter the rankings.
+                </p>
+              )}
               <h4>What to order</h4>
               <strong>
                 {p.dish} · {p.local}
               </strong>
               <p>{p.note}</p>
-              <h4>Worth the hype?</h4>
+              <h4>Ordering tip</h4>
               <p>{p.tip}</p>
               <h4>Find it</h4>
               <p>

@@ -8,10 +8,10 @@
     "start": "next start",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx db/seed.ts",
+    "scraper:setup": "sh research/setup-scraper.sh",
     "test": "playwright test",
     "threads": "node --import tsx research/cli.ts",
-    "test:research": "node --import tsx --test research/pipeline.test.ts",
+    "test:research": "node --import tsx --test research/pipeline.test.ts && python3 -B -m unittest discover -s research",
     "db:cleanup": "node --import tsx db/cleanup.ts"
   },
   "dependencies": {

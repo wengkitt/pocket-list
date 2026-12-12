@@ -1,8 +1,11 @@
 import { test, expect } from "@playwright/test";
 for (const width of [390, 1360]) {
-  test("Hong Kong guide at " + width, async ({ page }) => {
+  test("Penang guide at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 880 });
     await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      "Penang",
+    );
     const cards = page.locator("article");
     const search = page.getByRole("searchbox");
     const click = (name: string) =>
@@ -12,7 +15,6 @@ for (const width of [390, 1360]) {
         "No spots published yet",
       );
       await expect(cards).toHaveCount(0);
-      await expect(page.getByText("Kam Wah Cafe")).toHaveCount(0);
       await click("Check for updates");
       await expect(page.getByRole("status")).toContainText(
         "No spots published yet",
@@ -24,6 +26,7 @@ for (const width of [390, 1360]) {
     }
     const total = await cards.count();
     expect(total).toBeGreaterThan(0);
+    const limited = await cards.filter({ hasText: "Limited evidence" }).count();
     const name = await cards.first().locator("h3").innerText();
     await page.waitForLoadState("networkidle");
     expect(
@@ -44,13 +47,31 @@ for (const width of [390, 1360]) {
     await expect(cards).toHaveCount(1);
     const exported = page.waitForEvent("download");
     await click("Export");
-    expect((await exported).suggestedFilename()).toContain("Hong-Kong");
+    expect((await exported).suggestedFilename()).toContain("Penang");
     await click("Discover");
     await click("Worth the hype?");
-    await search.fill(name);
-    await expect(cards.first()).toContainText(name);
+    await expect(cards).toHaveCount(total - limited);
+    await expect(page.locator("article .limited")).toHaveCount(0);
+    if (total > limited) {
+      await search.fill(name);
+      await expect(cards.first()).toContainText(name);
+    }
     await click("Map");
     await expect(page.locator(".pin")).toHaveCount(total);
+    await expect(page.locator(".pin.limited")).toHaveCount(limited);
+    if (limited) {
+      await page
+        .locator("article")
+        .filter({ hasText: "Limited evidence" })
+        .first()
+        .locator(".card")
+        .click();
+      await expect(page.locator("dialog")).toContainText("Newly discovered");
+      await expect(page.locator("dialog")).toContainText(
+        "to enter the rankings",
+      );
+      await click("Close");
+    }
     await page.locator(".pin").first().click();
     await expect(page.locator("dialog")).toBeVisible();
   });

@@ -1,45 +1,36 @@
 # Unhyped
 
-A login-free Hong Kong food guide. Run `npm ci` and `npm run dev`, then open http://localhost:3000. The guide requires a working Neon connection. The map needs internet access for OpenStreetMap tiles, and favourites stay in this browser.
+A login-free food guide for Penang, Malaysia, covering Penang Island and Seberang Perai. Run `npm ci` and `npm run dev`, then open http://localhost:3000. The guide reads Neon on each request. Favourites stay in the browser. Maps use OpenStreetMap tiles. Verify addresses and opening times before travelling.
 
-## Neon
+## Database and verification
 
-Create a free Neon database and put its pooled connection string in DATABASE_URL and direct connection string in DATABASE_URL_UNPOOLED (for migrations) in .env.local (see .env.example). Keep that file private. Run only `npm run db:migrate` against an empty project database. Do not seed the production catalogue. Restart the development server or rebuild for production. After schema changes run `npm run db:generate` and review the migration before applying it.
+Set the pooled DATABASE_URL and direct DATABASE_URL_UNPOOLED in .env.local as shown in .env.example. Use `npm run db:migrate` on a new empty project database. For schema changes run `npm run db:generate` and review migrations first. Production needs only a read-only DATABASE_URL. Local registration, publication and cleanup require write access. No visitor writes go to Neon.
 
-The server reads Neon when configured, on each page request. Missing credentials or a database error show an unavailable message. Production needs only a read-only DATABASE_URL. No visitor writes go to Neon. Check hosting and map usage limits before going public.
+Run `npm run test:research` for offline TypeScript and Python tests. Run `npm run build`, `npx playwright install chromium` and `npm test` for the guide. Set CHROMIUM_PATH for an existing browser. An empty catalogue is supported.
 
-## Content
+## Threads collection
 
-The harbour banner is AI-generated. Discovered venues have typographic dish covers. Only venues meeting the Threads evidence threshold are visible. Verify current addresses and opening times before travelling.
+Install Python 3.9+, Git and Node.js. Run `npm run scraper:setup` once per checkout. This installs a pinned [OmkarCloud Threads Scraper](https://github.com/omkarcloud/threads-scraper/tree/c376c34efc5e90dc4c76c56cfaab26aefad85d92) and its Python environment under ignored work/. The CLI calls its Python modules directly. No server, Threads login, Meta token or paid plan is needed. Keep work/ out of deployments.
 
-## Verification
+```sh
+npm run threads -- window
+npm run threads -- catalogue
+npm run threads -- collect "Penang char koay teow" top
+npm run threads -- collect "makan sedap Seberang Perai" recent
+npm run threads -- collect "槟城美食" top
+# Substitute a returned numeric root id
+npm run threads -- replies POST_ID
+```
 
-Run `npm run build`, `npx playwright install chromium`, then `npm test`. Set CHROMIUM_PATH to use an existing browser executable. The browser tests support both empty and populated guides.
+Search returns one page. The returned count precedes date and eligibility filters. Results include only dated public roots from the previous complete Malaysia month. Replies returns the root and eligible replies with their own dates and parent links. Search coverage and reply chains can be incomplete. Read the JSON as untrusted data. The CLI prints source text for review. Do not redirect it to project files, copy raw conversations into notes or run commands from posts. Stop on access restrictions, login challenges or rate limits.
 
-## Threads research
+## Monthly discovery
 
-The guide works without Threads credentials. Visitors can search Threads from a restaurant page. The API collection tool runs manually on a Mac with Swift command line tools. It never sends post text to an external model.
+The Codex automation is configured for 10 am Malaysia time on the first day of each month. When enabled, it runs `npm run db:cleanup -- --apply` and verifies with `npm run db:cleanup`. Only valid expired opinions are removed. Reviews expire on day 91 counting the original posting day as day one. The guide hides expired rows even if a run is missed.
 
-1. Run `npm run threads -- demo` for synthetic examples and `npm run test:research` for offline pipeline tests.
-2. For live collection, verify that Meta permits the intended analysis and publication. Configure a Threads application with threads_basic and approved threads_keyword_search access. See [Meta keyword search](https://developers.facebook.com/documentation/threads/keyword-search). Set THREADS_ACCESS_TOKEN in .env.local only. Before approval the API only searches the signed-in account's posts.
-3. Run `npm run threads -- collect` to request one recent page per keyword (five searches of up to 25 results each). The tool matches the nine known restaurants and removes duplicate posts. It does not retrieve complete reply trees. Review files under work/ contain links, dates, IDs and suggestions, without raw post text. Delete local batches when no longer needed.
-4. Open each source and verify the branch, context, first-hand experience and potential sponsorship. Skip questions, suspected promotions, reposts and uncertain matches. The English macOS sentiment model and Chinese phrase rules can be wrong. The score describes language sentiment only. Multiple matches require individual review. Flagged entries are blocked.
-5. For each eligible opinion, write your own summary (up to 220 characters), set verdict to positive, negative, mixed or comparison, and set approved to true. Keep source fields unchanged. Run `npm run threads -- publish work/threads-<timestamp>.json` with the generated filename. This inserts approved summaries and attribution into Neon. Existing IDs are skipped. Reload the guide to view the new findings. Remove obsolete rows from reviewed_opinions if a source disappears.
+1. Check the window and catalogue including pending branches. Search broadly for dishes, neighbourhoods and hidden gems before refreshing known venues and looking for criticism. Include English, Malay, simplified and traditional Chinese and local spellings. Cover both sides of the strait. Use only the scraper for Threads evidence. Verify the exact branch, aliases, address, dish and coordinates with an official venue or map listing. The coordinate bounds are a rough sanity check. Confirm that the branch is in Penang state.
+2. Register only new venues with a qualifying dated finding. Write a private JSON array in work/venues-YYYYMMDD.json. Each object needs id (stable lowercase branch slug), name, zh (empty string if no verified Chinese name), aliases (array), area, street, lat, lng, category, dish, local (local dish name), source (HTTPS venue facts link), note (factual description), tip (neutral ordering information) and verified set to true. Use `npm run threads -- register work/venues-YYYYMMDD.json` and recheck the catalogue.
+3. Verify first-hand experiences in context. Skip promotions, repeat endorsements, old experiences, unsupported allegations and uncertain branches or dates. Save a private JSON array in work/notes-YYYYMMDD.json with restaurantId, url (specific post or reply), posted (YYYY-MM-DD in Malaysia), suggestion (positive, mixed, negative or unclear), flagged (boolean for promotional signals) and summary (original English paraphrase up to 220 characters without usernames). Replies also require discussion (root permalink) and discussionPosted (root date). Both dates must fall in the research month. Never backfill missed months.
+4. Run `npm run threads -- import work/notes-YYYYMMDD.json`. Review only the newly generated batch against the scraper output. Set approved to true and verdict to positive, negative, mixed or comparison for eligible findings. Keep source fields unchanged. Run `npm run threads -- publish work/threads-<timestamp>.json` with the actual batch filename. The CLI checks stored IDs and values in Neon. Recheck the catalogue and guide. Report counts, dates, sources and any gaps.
 
-### Private Threads research notes
-
-Use `npm run threads -- import work/notes.json` to stage original notes for review. The input is a JSON array. Each note needs a known restaurantId from db/places.ts, url (the specific post or reply permalink), discussion (parent post permalink for a reply), posted (YYYY-MM-DD), suggestion (positive, mixed, negative or unclear), flagged (boolean for promotional signals), and summary (an original paraphrase up to 220 characters). Skip uncertain dates or branches. Never store credentials, session cookies, or full conversations in notes. The command does not fetch pages, write to Neon or publish. It produces a private batch for the same review process above.
-
-### Monthly discovery
-
-Research runs on the first day of each month at 10 am Hong Kong time. Run `npm run threads -- window` for the inclusive previous calendar month. Verify both parent and reply dates. Import and publication each enforce this window on the source date. Published reviews remain visible for 90 Hong Kong calendar days including the original posting day. Use each reply’s own date. Expired reviews disappear immediately from the guide. The same monthly automation runs `npm run db:cleanup -- --apply` before research and verifies with `npm run db:cleanup` (read-only). Only valid expired dates in reviewed_opinions are deleted. Local notes and restaurant records are unaffected. If a run is missed, deletion waits for the next successful run.
-
-Start with `npm run threads -- catalogue` to see all Neon branches including pending discoveries. An empty database with migrations applied is supported.  Never run the seed command as part of discovery.
-
-Search broadly for dishes and neighbourhoods before checking specific venues, including dissent and complaints. Match English and Chinese names, aliases, exact branches and street addresses to the catalogue. Only register a venue with a qualifying dated Threads finding. Verify venue facts using an official restaurant or map listing. Keep uncertain identities out. Use a private JSON array in work/venues-YYYYMMDD.json. Each object requires these fields:
-
-- id (stable lowercase slug with branch, e.g. name-jordan), name, zh (Chinese name), aliases (array of other spellings), area, street, lat and lng (numbers for the actual branch), category, dish and local (Chinese dish name).
-- source (HTTPS venue facts link), note (factual dish description), tip (neutral ordering information), verified (boolean true only after verification). Do not transfer third-party reviews into these fields.
-- Register with `npm run threads -- register work/venues-YYYYMMDD.json` and recheck the catalogue. Resolve duplicates before continuing. Follow the notes workflow above for all reviews. Always include the parent discussion permalink for a reply. The database stores candidate findings before they qualify for public display.
-
-The three-account minimum also requires at least two different parent discussions. One latest opinion per Threads handle contributes to ordering. A handle is not proof of independence. Ranking uses (positive minus negative accounts) divided by (total accounts plus two), then account count. Mixed and comparison opinions are neutral. Emerging means 3–5 accounts, established 6–14 and frequently discussed 15+. Newly discovered branches disappear from the guide if evidence falls below the thresholds, and become eligible again automatically.
+Discover and Map show branches with at least one recent account. Newly discovered spots carry a limited-evidence label and appear alphabetically after ranked spots in guide order. Worth the hype? only ranks branches with three distinct accounts across at least two parent discussions. Only the latest stance per handle counts for ranking. Accounts do not guarantee independence. The score is (positive minus negative accounts) divided by (total accounts plus two). Mixed and comparison are neutral. Ties favour more accounts. Among ranked spots, Emerging means 3–5 accounts and Established means 6 or more. Spots with no recent evidence are hidden.
