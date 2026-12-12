@@ -1,35 +1,18 @@
 import Guide from "./guide";
-import { rankedGuide } from "../db/evidence";
 import { connect } from "../db/client";
-import { reviewWindow } from "../db/freshness";
-import { between, desc } from "drizzle-orm";
-import { restaurants, opinions } from "../db/schema";
+import { places, visits } from "../db/schema";
+import { desc, eq } from "drizzle-orm";
 export const dynamic = "force-dynamic";
-
 export default async function Home() {
   try {
-    const db = connect();
-    const dates = reviewWindow();
-    const [rows, feedback] = await db.batch([
-      db.select().from(restaurants),
-      db
-        .select()
-        .from(opinions)
-        .where(between(opinions.posted, dates.first, dates.today))
-        .orderBy(desc(opinions.posted)),
-    ]);
-    return (
-      <Guide initialDates={dates} {...rankedGuide(rows, feedback, dates)} />
-    );
+    const rows = await connect()
+      .select({ place: places, visit: visits })
+      .from(visits)
+      .innerJoin(places, eq(places.id, visits.placeId))
+      .orderBy(desc(visits.added));
+    return <Guide rows={rows} />;
   } catch {
-    console.error("Unable to load the live Penang guide.");
-    return (
-      <Guide
-        initialDates={reviewWindow()}
-        places={[]}
-        feedback={[]}
-        unavailable
-      />
-    );
+    console.error("Could not read Pocket List");
+    return <Guide rows={[]} unavailable />;
   }
 }

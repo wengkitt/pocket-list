@@ -1,11 +1,11 @@
 "use client";
 import { useRef, useEffect } from "react";
-import type { Place } from "../db/places";
+import type { places } from "../db/schema";
 export default function FoodMap({
   items,
   open,
 }: {
-  items: (Place & { stats: { qualified: boolean; label: string } })[];
+  items: (typeof places.$inferSelect)[];
   open: (id: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -30,19 +30,16 @@ export default function FoodMap({
           );
       });
       const points = items.map(({ lat, lng }): [number, number] => [lat, lng]);
-      m.fitBounds(points, { padding: [36, 36], maxZoom: 16 });
+      if (!points.length) m.setView([20, 15], 2);
+      else m.fitBounds(points, { padding: [36, 36], maxZoom: 16 });
       items.forEach((p, i) => {
         const label = document.createElement("span");
-        const title =
-          p.name +
-          " · " +
-          p.stats.label +
-          (p.stats.qualified ? "" : " · Limited evidence");
+        const title = p.name;
         label.textContent = title;
         L.marker(points[i], {
           title,
           icon: L.divIcon({
-            className: p.stats.qualified ? "pin" : "pin limited",
+            className: "pin",
             html: String(i + 1),
             iconSize: [32, 32],
           }),
@@ -64,8 +61,6 @@ export default function FoodMap({
     <>
       <div ref={box} className="mapbox" />
       <p className="muted my-3">
-        {items.some((p) => !p.stats.qualified) &&
-          "Blue pins mark newly discovered spots with limited evidence. "}
         Pins are approximate. Open a place for directions.
       </p>
     </>

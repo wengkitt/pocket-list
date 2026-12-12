@@ -6,7 +6,8 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: {
-    command: "pnpm run start -H 127.0.0.1 -p 3197",
+    command:
+      "node --import ./tests/fixture.mjs node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3197",
     url: "http://127.0.0.1:3197",
     reuseExistingServer: false,
   },

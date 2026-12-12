@@ -1,5 +1,5 @@
 {
-  "name": "unhyped",
+  "name": "pocket-list",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.29.0",
@@ -9,11 +9,8 @@
     "start": "next start",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "scraper:setup": "sh research/setup-scraper.sh",
     "test": "playwright test",
-    "threads": "node --import tsx research/cli.ts",
-    "test:research": "node --import tsx --test research/pipeline.test.ts && python3 -B -m unittest discover -s research",
-    "db:cleanup": "node --import tsx db/cleanup.ts"
+    "visit": "node --import tsx db/record.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

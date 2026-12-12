@@ -3,9 +3,9 @@ import "@fontsource-variable/manrope";
 import "leaflet/dist/leaflet.css";
 import "./style.css";
 export const metadata = {
-  title: "Unhyped · Penang Food Guide",
+  title: "Pocket List by Weng Kitt",
   description:
-    "Explore Penang, Malaysia by dish, neighbourhood and restaurant. Save your favourites for later.",
+    "Weng Kitt’s personal food and drink journal. Browse places, orders and favourites around the world.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
