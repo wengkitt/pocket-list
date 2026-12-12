@@ -15,6 +15,13 @@
       "when": 1797057551390,
       "tag": "0001_tough_karen_page",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797060161896,
+      "tag": "0002_living_starfox",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { pgTable, text, integer, doublePrecision } from "drizzle-orm/pg-core";
 export const restaurants = pgTable("restaurants", {
   id: text().primaryKey(),
+  aliases: text().array(),
   photo: integer().notNull(),
   name: text().notNull(),
   zh: text().notNull(),
@@ -22,6 +23,7 @@ export const opinions = pgTable("reviewed_opinions", {
     .notNull()
     .references(() => restaurants.id),
   url: text().notNull(),
+  discussion: text(),
   verdict: text().notNull(),
   summary: text().notNull(),
   posted: text().notNull(),

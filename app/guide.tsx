@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import type { Place } from "../db/places";
 import FoodMap from "./map";
-const categories = [
+const standardCategories = [
   "All spots",
   "Dim sum",
   "Noodles",
@@ -46,8 +46,10 @@ function publisher(url: string) {
       ? "Hong Kong Tourism Board"
       : url.includes("openrice")
         ? "OpenRice"
-        : "Official website";
+        : "Venue source";
 }
+import { reviewDays, reviewWindow, isRecent } from "../db/freshness";
+import { evidence } from "../db/evidence";
 import type { opinions } from "../db/schema";
 type Feedback = typeof opinions.$inferSelect;
 function Discussions({
@@ -57,10 +59,37 @@ function Discussions({
   place: Place;
   feedback: Feedback[];
 }) {
-  const entries = feedback.filter((o) => o.restaurantId === place.id);
+  const [dates, setDates] = useState(() => reviewWindow());
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function refresh() {
+      clearTimeout(timer);
+      const current = reviewWindow();
+      setDates(current);
+      timer = setTimeout(refresh, current.untilMidnight + 50);
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, []);
+  const entries = feedback.filter(
+    (o) => o.restaurantId === place.id && isRecent(o.posted, dates),
+  );
+  const stats = evidence(entries, dates);
   return (
     <section className="discussions">
-      <h4>From Threads</h4>
+      <h4>From Threads · Last {reviewDays} days</h4>
+      {stats.qualified && (
+        <p>
+          {stats.count} accounts across {stats.discussions} discussions ·{" "}
+          {stats.positive} positive, {stats.negative} negative
+        </p>
+      )}
       {entries.length ? (
         entries.map((o) => (
           <div key={o.id}>
@@ -74,7 +103,7 @@ function Discussions({
           </div>
         ))
       ) : (
-        <p>No reviewed opinions yet.</p>
+        <p>No recent Threads reviews for this spot.</p>
       )}
       <a
         className="source"
@@ -93,10 +122,21 @@ function Discussions({
 export default function Guide({
   places,
   feedback = [],
+  unavailable = false,
 }: {
-  places: Place[];
+  places: (Place & {
+    aliases?: string[] | null;
+    stats?: ReturnType<typeof evidence>;
+  })[];
   feedback?: Feedback[];
+  unavailable?: boolean;
 }) {
+  const categories = useMemo(
+    () => [
+      ...new Set([...standardCategories, ...places.map((p) => p.category)]),
+    ],
+    [places],
+  );
   const [tab, setTab] = useState(0),
     [query, setQuery] = useState(""),
     [category, setCategory] = useState(0),
@@ -174,21 +214,13 @@ export default function Guide({
               [
                 x.name,
                 x.zh,
+                ...(x.aliases ?? []),
                 x.area,
                 x.street,
                 x.category,
                 x.local,
                 x.dish,
                 "Hong Kong 香港",
-                x.photo === 0
-                  ? "pineapple bolo bao milk tea 菠萝油 金华冰厅"
-                  : x.photo === 2
-                    ? "shrimp dumplings 点心 虾饺"
-                    : x.photo === 3
-                      ? "wonton 云吞面"
-                      : x.photo === 1
-                        ? "烧鹅饭"
-                        : "",
               ].join(" "),
             ).includes(normalize(w)),
           ),
@@ -196,7 +228,7 @@ export default function Guide({
     return sort === "Name A–Z"
       ? matches.sort((a, b) => a.name.localeCompare(b.name))
       : matches;
-  }, [places, tab, saved, category, area, query, sort]);
+  }, [places, tab, saved, category, area, query, sort, categories]);
   function download() {
     const file = items
       .map((x) =>
@@ -218,7 +250,7 @@ export default function Guide({
   }
   return (
     <>
-      <header>
+      <header className={places.length ? "" : "prelaunch"}>
         <div className="wrap flex items-center justify-between">
           <button className="brand" onClick={() => go(0)}>
             <svg
@@ -246,21 +278,33 @@ export default function Guide({
             </svg>
             unhyped<span>.</span>
           </button>
-          <nav>
-            {[Compass, Flame, Map].map((Icon, i) => (
-              <button key={i} aria-pressed={tab === i} onClick={() => go(i)}>
-                <Icon />
-                {tabs[i]}
+          {places.length ? (
+            <>
+              <nav>
+                {[Compass, Flame, Map].map((Icon, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={tab === i}
+                    onClick={() => go(i)}
+                  >
+                    <Icon />
+                    {tabs[i]}
+                  </button>
+                ))}
+              </nav>
+              <button
+                className="saveNav"
+                aria-pressed={tab === 3}
+                onClick={() => go(3)}
+              >
+                <Heart /> Saved {saved.length > 0 && <b>{saved.length}</b>}
               </button>
-            ))}
-          </nav>
-          <button
-            className="saveNav"
-            aria-pressed={tab === 3}
-            onClick={() => go(3)}
-          >
-            <Heart /> Saved {saved.length > 0 && <b>{saved.length}</b>}
-          </button>
+            </>
+          ) : (
+            <span className="city-label">
+              <MapPin /> Hong Kong
+            </span>
+          )}
         </div>
       </header>
       <main className="wrap">
@@ -279,157 +323,193 @@ export default function Guide({
               ][tab]
             }
           </p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              results.current?.scrollIntoView({ behavior: "smooth" });
-            }}
-          >
-            <Search />
-            <input
-              type="search"
-              aria-label="Search restaurants, dishes or areas"
-              placeholder="Search food or places..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <button aria-label="Show results">
-              <ArrowRight />
-            </button>
-          </form>
-        </section>
-        <div className="categories">
-          {categories.map((c, i) => (
-            <button
-              key={i}
-              aria-pressed={i === category}
-              onClick={() => setCategory(i)}
+          {!!places.length && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                results.current?.scrollIntoView({ behavior: "smooth" });
+              }}
             >
-              {i ? <span aria-hidden>{symbols[i]}</span> : <LayoutGrid />}
-              {c}
-            </button>
-          ))}
-        </div>
-        <section ref={results} className="results">
-          <div className="tools flex items-center justify-between gap-2 flex-wrap">
-            <h2>
-              {query
-                ? "Search results"
-                : tab === 3
-                  ? "Saved spots"
-                  : tab === 1
-                    ? "Restaurant checks"
-                    : category
-                      ? categories[category]
-                      : "Explore spots"}{" "}
-              <small>{items.length}</small>
-            </h2>
-            <div className="flex gap-2">
-              {tab === 3 && !!items.length && (
-                <button className="control" onClick={download}>
-                  <Download />
-                  Export
-                </button>
-              )}
-              <label className="control">
-                <SlidersHorizontal />
-                {area || "All areas"}
-                <ChevronDown />
-                <select
-                  aria-label="Filter by area"
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                >
-                  <option value="">All areas</option>
-                  {[...new Set(places.map((x) => x.area))].sort().map((a) => (
-                    <option key={a}>{a}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="control">
-                {sort}
-                <ChevronDown />
-                <select
-                  aria-label="Sort"
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value)}
-                >
-                  <option>Guide order</option>
-                  <option>Name A–Z</option>
-                </select>
-              </label>
-            </div>
-          </div>
-          {!p && notice && <p role="status">{notice}</p>}
-          {!items.length ? (
-            <div className="empty">
-              <h3>
-                {tab === 3 && !saved.length
-                  ? "Tap a heart to save your first spot."
-                  : "No spots match those filters."}
-              </h3>
-              <button
-                className="cta"
-                onClick={() => (tab === 3 && !saved.length ? go(0) : reset())}
-              >
-                {tab === 3 && !saved.length
-                  ? "Explore Hong Kong"
-                  : "Clear filters"}
+              <Search />
+              <input
+                type="search"
+                aria-label="Search restaurants, dishes or areas"
+                placeholder="Search food or places..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <button aria-label="Show results">
+                <ArrowRight />
               </button>
-            </div>
-          ) : (
-            <>
-              {tab === 2 && <FoodMap items={items} open={open} />}
-              <div className="cards grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                {items.map((x, i) => (
-                  <article key={x.id}>
-                    <button className="card" onClick={() => open(x.id)}>
-                      <div className="photo">
-                        <img src={"/" + x.photo + ".webp"} alt={x.dish} />
-                        <span>
-                          {tab === 2 ? i + 1 + " · " : ""}
-                          {x.category}
-                        </span>
-                      </div>
-                      <div className="info">
-                        <h3>
-                          {x.name}
-                          <ArrowUpRight />
-                        </h3>
-                        <div className="muted flex items-center gap-1">
-                          <MapPin />
-                          {x.area}
-                          {x.zh && (
-                            <>
-                              {" "}
-                              <i /> {x.zh}
-                            </>
-                          )}
-                        </div>
-                        <div className="dish">
-                          <Utensils />
-                          {x.dish}
-                        </div>
-                        {tab === 1 && <p className="pt-3">{x.tip}</p>}
-                      </div>
-                    </button>
-                    <button
-                      className="heart"
-                      aria-label={"Save " + x.name}
-                      aria-pressed={saved.includes(x.id)}
-                      onClick={() => save(x.id)}
-                    >
-                      <Heart />
-                    </button>
-                  </article>
-                ))}
-              </div>
-            </>
+            </form>
           )}
         </section>
+        {!places.length ? (
+          <section className="launch" role="status">
+            <div className="launch-icon">
+              <Utensils />
+            </div>
+            <h2>
+              {unavailable
+                ? "The guide is temporarily unavailable"
+                : "No spots published yet"}
+            </h2>
+            <p>
+              {unavailable
+                ? "We couldn’t load the latest restaurants. Please try again shortly."
+                : "A restaurant appears here once at least three accounts discuss it across two or more Threads conversations in the past 90 days."}
+            </p>
+            <button className="control" onClick={() => location.reload()}>
+              {unavailable ? "Try again" : "Check for updates"}
+            </button>
+          </section>
+        ) : (
+          <>
+            <div className="categories">
+              {categories.map((c, i) => (
+                <button
+                  key={i}
+                  aria-pressed={i === category}
+                  onClick={() => setCategory(i)}
+                >
+                  {i ? (
+                    <span aria-hidden>{symbols[i] ?? "🍽️"}</span>
+                  ) : (
+                    <LayoutGrid />
+                  )}
+                  {c}
+                </button>
+              ))}
+            </div>
+            <section ref={results} className="results">
+              <div className="tools flex items-center justify-between gap-2 flex-wrap">
+                <h2>
+                  {query
+                    ? "Search results"
+                    : tab === 3
+                      ? "Saved spots"
+                      : tab === 1
+                        ? "Restaurant checks"
+                        : category
+                          ? categories[category]
+                          : "Explore spots"}{" "}
+                  <small>{items.length}</small>
+                </h2>
+                <div className="flex gap-2">
+                  {tab === 3 && !!items.length && (
+                    <button className="control" onClick={download}>
+                      <Download />
+                      Export
+                    </button>
+                  )}
+                  <label className="control">
+                    <SlidersHorizontal />
+                    {area || "All areas"}
+                    <ChevronDown />
+                    <select
+                      aria-label="Filter by area"
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                    >
+                      <option value="">All areas</option>
+                      {[...new Set(places.map((x) => x.area))]
+                        .sort()
+                        .map((a) => (
+                          <option key={a}>{a}</option>
+                        ))}
+                    </select>
+                  </label>
+                  <label className="control">
+                    {sort}
+                    <ChevronDown />
+                    <select
+                      aria-label="Sort"
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value)}
+                    >
+                      <option>Guide order</option>
+                      <option>Name A–Z</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+              {!p && notice && <p role="status">{notice}</p>}
+              {!items.length ? (
+                <div className="empty">
+                  <h3>
+                    {tab === 3 && !saved.length
+                      ? "Tap a heart to save your first spot."
+                      : "No spots match those filters."}
+                  </h3>
+                  <button
+                    className="cta"
+                    onClick={() =>
+                      tab === 3 && !saved.length ? go(0) : reset()
+                    }
+                  >
+                    {tab === 3 && !saved.length
+                      ? "Explore Hong Kong"
+                      : "Clear filters"}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {tab === 2 && <FoodMap items={items} open={open} />}
+                  <div className="cards grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                    {items.map((x, i) => (
+                      <article key={x.id}>
+                        <button className="card" onClick={() => open(x.id)}>
+                          <div className="photo">
+                            <div className="dish-cover" lang="zh-Hant">
+                              {x.local}
+                            </div>
+                            <span>
+                              {tab === 2 ? i + 1 + " · " : ""}
+                              {x.category}
+                              {x.stats && " · " + x.stats.count + " accounts"}
+                            </span>
+                          </div>
+                          <div className="info">
+                            <h3>
+                              {x.name}
+                              <ArrowUpRight />
+                            </h3>
+                            <div className="muted flex items-center gap-1">
+                              <MapPin />
+                              {x.area}
+                              {x.zh && (
+                                <>
+                                  {" "}
+                                  <i /> {x.zh}
+                                </>
+                              )}
+                            </div>
+                            <div className="dish">
+                              <Utensils />
+                              {x.dish}
+                            </div>
+                            {tab === 1 && <p className="pt-3">{x.tip}</p>}
+                          </div>
+                        </button>
+                        <button
+                          className="heart"
+                          aria-label={"Save " + x.name}
+                          aria-pressed={saved.includes(x.id)}
+                          onClick={() => save(x.id)}
+                        >
+                          <Heart />
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          </>
+        )}
         <footer>
-          Hong Kong field guide · Curated from published sources. Illustrative
-          AI images. No live Threads ratings.
+          Hong Kong food guide · Recommendations from Threads · AI-generated
+          harbour illustration
         </footer>
       </main>
       <dialog
@@ -444,10 +524,12 @@ export default function Guide({
             <button className="heart" aria-label="Close" onClick={close}>
               <X />
             </button>
-            <img src={"/" + p.photo + ".webp"} alt={p.dish} />
+            <div className="dish-cover" lang="zh-Hant">
+              {p.local}
+            </div>
             <div className="copy">
               <div className="muted">
-                {p.area} · {p.category} · Illustrative image
+                {p.area} · {p.category}{" "}
               </div>
               <h2>
                 {p.name} <span>{p.zh}</span>

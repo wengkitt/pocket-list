@@ -1,32 +1,26 @@
 import Guide from "./guide";
+import { rankedGuide } from "../db/evidence";
 import { connect } from "../db/client";
-import { desc } from "drizzle-orm";
+import { reviewWindow } from "../db/freshness";
+import { between, desc } from "drizzle-orm";
 import { restaurants, opinions } from "../db/schema";
-import { places } from "../db/places";
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
-  if (process.env.DATABASE_URL) {
-    try {
-      const rows = await connect()
+  try {
+    const db = connect();
+    const dates = reviewWindow();
+    const [rows, feedback] = await db.batch([
+      db.select().from(restaurants),
+      db
         .select()
-        .from(restaurants)
-        .orderBy(restaurants.photo);
-      if (rows.length) {
-        console.info("Serving %d restaurants from Neon.", rows.length);
-        const feedback = await connect()
-          .select()
-          .from(opinions)
-          .orderBy(desc(opinions.posted))
-          .catch(() => {
-            console.error("Reviewed opinions unavailable");
-            return [];
-          });
-        console.info("Loaded %d reviewed opinions.", feedback.length);
-        return <Guide places={rows} feedback={feedback} />;
-      }
-    } catch {
-      console.error("Neon unavailable. Serving bundled guide.");
-    }
+        .from(opinions)
+        .where(between(opinions.posted, dates.first, dates.today))
+        .orderBy(desc(opinions.posted)),
+    ]);
+    return <Guide {...rankedGuide(rows, feedback, dates)} />;
+  } catch {
+    console.error("Unable to load the live Hong Kong guide.");
+    return <Guide places={[]} unavailable />;
   }
-  return <Guide places={places} />;
 }

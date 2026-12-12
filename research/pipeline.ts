@@ -1,3 +1,4 @@
+import { researchWindow, reviewWindow } from "../db/freshness";
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { places } from "../db/places";
@@ -18,11 +19,14 @@ export const queries = [
 export async function search(token: string, request = fetch) {
   if (!token) throw Error("Set THREADS_ACCESS_TOKEN in .env.local");
   const posts: Post[] = [];
+  const dates = researchWindow();
   for (const q of queries) {
     const url = new URL("https://graph.threads.com/v1.0/keyword_search");
     url.search = new URLSearchParams({
       q,
       search_type: "RECENT",
+      since: String(Date.parse(dates.first + "T00:00:00+08:00") / 1000),
+      until: String(Date.parse(dates.last + "T23:59:59+08:00") / 1000),
       limit: "25",
       fields: "id,text,permalink,timestamp",
     }).toString();
@@ -136,7 +140,7 @@ export function analyse(posts: Post[], model = localScores) {
       id: place.id + ":" + post.id,
       restaurantId: place.id,
       url: post.permalink,
-      posted: new Date(post.timestamp).toISOString().slice(0, 10),
+      posted: reviewWindow(Date.parse(post.timestamp)).today,
       flagged,
       ambiguous,
       score,
@@ -147,8 +151,13 @@ export function analyse(posts: Post[], model = localScores) {
     };
   });
 }
-export type Candidate = ReturnType<typeof analyse>[number];
-export function reviewed(batch: { source: string; entries: Candidate[] }) {
+export type Candidate = ReturnType<typeof analyse>[number] & {
+  discussion?: string;
+};
+export function reviewed(
+  batch: { source: string; entries: Candidate[] },
+  catalogue: { id: string }[] = places,
+) {
   if (batch.source !== "threads")
     throw Error("Only live batches can be published");
   return batch.entries
@@ -157,12 +166,14 @@ export function reviewed(batch: { source: string; entries: Candidate[] }) {
       const { id, restaurantId, url, posted, verdict, summary } = x;
       if (
         x.flagged !== false ||
-        !places.some((p) => p.id === restaurantId) ||
+        x.ambiguous !== false ||
+        !catalogue.some((p) => p.id === restaurantId) ||
+        (x.discussion !== undefined && !validLink(x.discussion)) ||
         !id.startsWith(restaurantId + ":") ||
         !/^\d+$/.test(id.split(":")[1]) ||
         !validLink(url) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(posted) ||
-        !["positive", "negative", "mixed"].includes(verdict) ||
+        !["positive", "negative", "mixed", "comparison"].includes(verdict) ||
         typeof summary !== "string" ||
         !summary.trim() ||
         summary.length > 220
@@ -174,6 +185,7 @@ export function reviewed(batch: { source: string; entries: Candidate[] }) {
         url,
         posted,
         verdict,
+        discussion: x.discussion ?? null,
         summary: summary.trim(),
       };
     });

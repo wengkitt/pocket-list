@@ -11,7 +11,8 @@
     "db:seed": "tsx db/seed.ts",
     "test": "playwright test",
     "threads": "node --import tsx research/cli.ts",
-    "test:research": "node --import tsx --test research/pipeline.test.ts"
+    "test:research": "node --import tsx --test research/pipeline.test.ts",
+    "db:cleanup": "node --import tsx db/cleanup.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
