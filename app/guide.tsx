@@ -48,7 +48,55 @@ function publisher(url: string) {
         ? "OpenRice"
         : "Official website";
 }
-export default function Guide({ places }: { places: Place[] }) {
+import type { opinions } from "../db/schema";
+type Feedback = typeof opinions.$inferSelect;
+function Discussions({
+  place,
+  feedback,
+}: {
+  place: Place;
+  feedback: Feedback[];
+}) {
+  const entries = feedback.filter((o) => o.restaurantId === place.id);
+  return (
+    <section className="discussions">
+      <h4>From Threads</h4>
+      {entries.length ? (
+        entries.map((o) => (
+          <div key={o.id}>
+            <strong>
+              {o.verdict} · {o.posted}
+            </strong>
+            <p>{o.summary}</p>
+            <a className="source" href={o.url} target="_blank" rel="noreferrer">
+              Original discussion <ArrowUpRight />
+            </a>
+          </div>
+        ))
+      ) : (
+        <p>No reviewed opinions yet.</p>
+      )}
+      <a
+        className="source"
+        href={
+          "https://www.threads.com/search?q=" +
+          encodeURIComponent(place.name + " " + place.area + " Hong Kong")
+        }
+        target="_blank"
+        rel="noreferrer"
+      >
+        Search Threads <ArrowUpRight />
+      </a>
+    </section>
+  );
+}
+export default function Guide({
+  places,
+  feedback = [],
+}: {
+  places: Place[];
+  feedback?: Feedback[];
+}) {
   const [tab, setTab] = useState(0),
     [query, setQuery] = useState(""),
     [category, setCategory] = useState(0),
@@ -423,6 +471,7 @@ export default function Guide({ places }: { places: Place[] }) {
               >
                 Listing at {publisher(p.source)} <ArrowUpRight />
               </a>
+              <Discussions place={p} feedback={feedback} />
               <div className="actions">
                 <a
                   className="cta"

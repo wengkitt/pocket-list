@@ -15,3 +15,14 @@ export const restaurants = pgTable("restaurants", {
   note: text().notNull(),
   tip: text().notNull(),
 });
+
+export const opinions = pgTable("reviewed_opinions", {
+  id: text().primaryKey(),
+  restaurantId: text()
+    .notNull()
+    .references(() => restaurants.id),
+  url: text().notNull(),
+  verdict: text().notNull(),
+  summary: text().notNull(),
+  posted: text().notNull(),
+});

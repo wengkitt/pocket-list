@@ -17,6 +17,9 @@ for (const width of [390, 1360]) {
     await cards.locator(".card").click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page).toHaveURL(/#kams$/);
+    await expect(
+      page.getByRole("link", { name: "Search Threads" }),
+    ).toHaveAttribute("href", /threads[.]com[/]search/);
     await click("Save");
     await page.reload();
     await expect(page.locator("dialog")).toBeVisible();

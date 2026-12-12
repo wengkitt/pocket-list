@@ -574,3 +574,22 @@ h4 {
     width: 100%;
   }
 }
+.discussions {
+  background: #f8f6f1;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-top: 16px;
+}
+.discussions h4 {
+  margin: 0 0 4px;
+}
+.discussions div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.discussions strong {
+  display: block;
+  font-size: 13px;
+  text-transform: capitalize;
+  margin-bottom: 4px;
+}
